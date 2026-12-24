@@ -48,7 +48,11 @@ struct Composer: View {
                     TextField(prompt, text: $text, axis: .vertical)
                         .lineLimit(1...5)
                         .padding(.leading, 16).padding(.vertical, 11)
-                    Button(action: send) {
+                    Button {
+                        // Finish any autocorrect or dictation first, or it can put the old text back after sending.
+                        closeKeyboard()
+                        Task { @MainActor in send() }
+                    } label: {
                         Image(systemName: "arrow.up").font(.body.bold()).foregroundStyle(.white)
                             .frame(width: 34, height: 34)
                             .background(canSend ? AnyShapeStyle(.tint) : AnyShapeStyle(.gray.opacity(0.4)), in: .circle)

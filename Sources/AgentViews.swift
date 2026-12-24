@@ -5,6 +5,7 @@ struct AgentChatsView: View {
     var personID: Int?
     @State private var chats: [J] = []
     @State private var opened: Int?
+    @State private var resumed = false
 
     var body: some View {
         Page {
@@ -37,7 +38,13 @@ struct AgentChatsView: View {
         }
         .navigationTitle("Agent chats")
         .navigationDestination(item: $opened) { AgentChatView(chatID: $0) }
-        .task { await load() }
+        .task {
+            await load()
+            // From a person's profile, carry on where we left off. Back shows the list and "New chat".
+            guard let personID, !resumed else { return }
+            resumed = true
+            if let last = chats.first { opened = last["id"].int } else { await create(personID) }
+        }
     }
 
     private func load() async {
