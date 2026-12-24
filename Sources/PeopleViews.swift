@@ -391,7 +391,7 @@ struct TimelineView: View {
             Note("\(event["kind"].str.replacingOccurrences(of: "_", with: " ").capitalized) · \(whenText(event["created_at"].str))")
             if chat.exists {
                 if !chat["them"].str.isEmpty { Text("− " + chat["them"].str) }
-                if !chat["me"].str.isEmpty { Text("+ " + chat["me"].str).foregroundStyle(.green) }
+                if !chat["me"].str.isEmpty { Text((chat["draft"].bool ? "Suggested: " : "+ ") + chat["me"].str).foregroundStyle(.green) }
             } else {
                 Text(event["title"].str)
                 if !event["body"].str.isEmpty { Note(event["body"].str) }
@@ -441,6 +441,6 @@ struct ReviewCard: View {
                 }
             }
         }
-        .task { if let r = try? await store.api("/api/people/\(personID)/review") { review = r["review"] } }
+        .task(id: store.stamps["people"]) { if let r = try? await store.api("/api/people/\(personID)/review") { review = r["review"] } }
     }
 }
