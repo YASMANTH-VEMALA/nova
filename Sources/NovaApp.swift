@@ -39,6 +39,9 @@ struct GlowBackground: View {
         let t = Theme.named(theme)
         ZStack {
             Color(hex: t.background)
+            // Tints the whole screen, so no corner is left flat black.
+            LinearGradient(colors: [Color(hex: t.accent).opacity(0.35), Color.purple.opacity(0.18), Color.pink.opacity(0.22)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
             Circle().fill(Color(hex: t.accent).opacity(0.45)).frame(width: 320).blur(radius: 100).offset(x: -140, y: -300)
             Circle().fill(Color.purple.opacity(0.3)).frame(width: 300).blur(radius: 100).offset(x: 160, y: 40)
             Circle().fill(Color.pink.opacity(0.22)).frame(width: 300).blur(radius: 100).offset(x: -110, y: 330)

@@ -3,6 +3,7 @@ import SwiftUI
 struct ReplyView: View {
     @Environment(Store.self) private var store
     var startImages: [UIImage] = []
+    var startPerson = ""
     @State private var started = false
     @State private var person = ""
     @State private var message = ""
@@ -22,8 +23,10 @@ struct ReplyView: View {
         }
         .navigationTitle("Reply")
         .task {
-            if started || startImages.isEmpty { return }
+            if started { return }
             started = true
+            if person.isEmpty { person = startPerson }
+            if startImages.isEmpty { return }
             images = startImages
             await draft()
         }

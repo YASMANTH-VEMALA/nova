@@ -23,8 +23,15 @@ struct PeopleView: View {
                         PersonView(personID: person["id"].int)
                     } label: {
                         Card {
-                            Text(person["name"].str).font(.headline)
-                            Note("\(person["relationship"].str.isEmpty ? "No relationship set" : person["relationship"].str) · \(person["fact_count"].int) facts")
+                            HStack(spacing: 14) {
+                                Avatar(name: person["name"].str, size: 46)
+                                VStack(alignment: .leading) {
+                                    Text(person["name"].str).font(.headline)
+                                    Note("\(person["relationship"].str.isEmpty ? "No relationship set" : person["relationship"].str) · \(person["fact_count"].int) facts")
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .buttonStyle(.plain)
@@ -33,6 +40,17 @@ struct PeopleView: View {
             .navigationTitle("People")
             .refreshable { await store.refreshPeople() }
         }
+    }
+}
+
+struct Avatar: View {
+    let name: String
+    var size: CGFloat
+    var body: some View {
+        Text(String(name.prefix(1)).uppercased())
+            .font(.system(size: size * 0.4, weight: .bold))
+            .frame(width: size, height: size)
+            .background(LinearGradient(colors: [.accentColor, .purple], startPoint: .topLeading, endPoint: .bottomTrailing), in: .circle)
     }
 }
 
@@ -54,6 +72,7 @@ struct PersonView: View {
     @State private var confirmForget = false
     @State private var confirmSuggest = false
     @State private var mergeTarget: J?
+    @State private var section = "overview"
 
     private var fields: [String: String] { ["goal": goal, "relationship": relationship, "notes": notes, "summary": summary] }
     private var path: String { "/api/people/\(personID)" }
@@ -61,15 +80,31 @@ struct PersonView: View {
     var body: some View {
         Page {
             if detail.exists {
-                about
-                steps
-                plansAndFacts
-                documents
-                NavigationLink("Timeline") { TimelineView(personID: personID) }.buttonStyle(.glass)
-                ReviewCard(personID: personID)
-                NavigationLink("Chats with the agents about this person") { AgentChatsView(personID: personID) }.buttonStyle(.glass)
-                recent
-                danger
+                header
+                Picker("Section", selection: $section) {
+                    Text("Overview").tag("overview")
+                    Text("Plan").tag("plan")
+                    Text("Timeline").tag("timeline")
+                    Text("Memory").tag("memory")
+                }
+                .pickerStyle(.segmented)
+                switch section {
+                case "plan":
+                    steps
+                    plans
+                case "timeline":
+                    TimelineView(personID: personID)
+                case "memory":
+                    remembered
+                    about
+                    documents
+                    danger
+                default:
+                    goalCard
+                    summaryCard
+                    ReviewCard(personID: personID)
+                    recent
+                }
             } else {
                 ProgressView()
             }
@@ -84,22 +119,51 @@ struct PersonView: View {
         .onDisappear { Task { await save() } }
     }
 
-    private var about: some View {
-        Card {
-            Note("My goal (used quietly, only when the moment fits)")
+    private var header: some View {
+        VStack(spacing: 10) {
+            Avatar(name: detail["person"]["name"].str, size: 88)
+            Text(detail["person"]["name"].str).font(.largeTitle.bold())
+            if !relationship.isEmpty { Note(relationship) }
+            HStack {
+                NavigationLink { ReplyView(startPerson: detail["person"]["name"].str) } label: {
+                    Text("Reply").frame(maxWidth: .infinity)
+                }.buttonStyle(.glassProminent)
+                NavigationLink { AgentChatsView(personID: personID) } label: {
+                    Text("Ask agents").frame(maxWidth: .infinity)
+                }.buttonStyle(.glass)
+                Button { section = "timeline" } label: {
+                    Text("Add note").frame(maxWidth: .infinity)
+                }.buttonStyle(.glass)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var goalCard: some View {
+        let all = detail["steps"].arr
+        let done = all.filter { $0["status"].str == "done" }.count
+        return Card(title: "My goal") {
             TextField("e.g. Meet this weekend", text: $goal, axis: .vertical).textFieldStyle(.roundedBorder)
+            if !all.isEmpty {
+                ProgressView(value: Double(done), total: Double(all.count))
+                if let next = all.first(where: { $0["status"].str != "done" }) { Note("Next: " + next["title"].str) }
+            }
+            Button("Open the plan") { section = "plan" }.font(.footnote)
+        }
+    }
+
+    private var summaryCard: some View {
+        Card(title: "Summary") {
+            TextField("Updates by itself as you talk", text: $summary, axis: .vertical).textFieldStyle(.roundedBorder)
+        }
+    }
+
+    private var about: some View {
+        Card(title: "About them") {
             Note("Relationship")
             TextField("Friend, manager, cousin", text: $relationship).textFieldStyle(.roundedBorder)
             Note("My notes")
             TextField("Anything the assistant should always know", text: $notes, axis: .vertical).textFieldStyle(.roundedBorder)
-            Note("Conversation summary (auto-updated)")
-            TextField("", text: $summary, axis: .vertical).textFieldStyle(.roundedBorder)
-            HStack {
-                TextField("Add a fact", text: $newFact).textFieldStyle(.roundedBorder)
-                Button("Add") {
-                    Task { if await store.run(path, "PATCH", ["add_fact": newFact]) != nil { newFact = ""; await load() } }
-                }.disabled(newFact.isEmpty)
-            }
         }
     }
 
@@ -136,23 +200,30 @@ struct PersonView: View {
         }
     }
 
-    private var plansAndFacts: some View {
-        VStack(spacing: 12) {
-            Card(title: "Plans and dates") {
-                if detail["plans"].arr.isEmpty { Note("None yet") }
-                ForEach(detail["plans"].arr) { plan in
-                    Text(plan["title"].str + (plan["due_date"].str.isEmpty ? "" : " · " + niceDate(plan["due_date"].str))).strikethrough(plan["done"].bool)
+    private var plans: some View {
+        Card(title: "Plans and dates") {
+            if detail["plans"].arr.isEmpty { Note("None yet") }
+            ForEach(detail["plans"].arr) { plan in
+                Text(plan["title"].str + (plan["due_date"].str.isEmpty ? "" : " · " + niceDate(plan["due_date"].str))).strikethrough(plan["done"].bool)
+            }
+        }
+    }
+
+    private var remembered: some View {
+        Card(title: "Remembered") {
+            if detail["facts"].arr.isEmpty { Note("Nothing yet") }
+            ForEach(detail["facts"].arr) { fact in
+                HStack {
+                    Text(fact["fact"].str)
+                    Spacer()
+                    Button("Delete", systemImage: "xmark") { Task { await store.run("/api/facts/\(fact.id)", "DELETE"); await load() } }.labelStyle(.iconOnly)
                 }
             }
-            Card(title: "Remembered") {
-                if detail["facts"].arr.isEmpty { Note("Nothing yet") }
-                ForEach(detail["facts"].arr) { fact in
-                    HStack {
-                        Text(fact["fact"].str)
-                        Spacer()
-                        Button("Delete", systemImage: "xmark") { Task { await store.run("/api/facts/\(fact.id)", "DELETE"); await load() } }.labelStyle(.iconOnly)
-                    }
-                }
+            HStack {
+                TextField("Add a fact", text: $newFact).textFieldStyle(.roundedBorder)
+                Button("Add") {
+                    Task { if await store.run(path, "PATCH", ["add_fact": newFact]) != nil { newFact = ""; await load() } }
+                }.disabled(newFact.isEmpty)
             }
         }
     }
@@ -263,7 +334,8 @@ struct TimelineView: View {
     private let filters = [("", "All"), ("chat", "Chats"), ("step", "Steps"), ("note", "Notes"), ("ai_note", "AI notes"), ("plan", "Plans"), ("fact", "Memory"), ("doc", "PDFs")]
 
     var body: some View {
-        Page {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Search this timeline", text: $search).textFieldStyle(.roundedBorder)
             Chips(options: filters, selected: $kind)
             HStack {
                 TextField("Add a note to the timeline", text: $note).textFieldStyle(.roundedBorder)
@@ -275,8 +347,6 @@ struct TimelineView: View {
             ForEach(events) { event in row(event) }
             if !next.isEmpty { Button("Load older") { Task { await load(reset: false) } } }
         }
-        .navigationTitle("Timeline")
-        .searchable(text: $search, prompt: "Search this timeline")
         .task(id: "\(kind)|\(search)|\(store.stamps["people"] ?? "")") {
             try? await Task.sleep(for: .milliseconds(300))
             if !Task.isCancelled { await load(reset: true) }
