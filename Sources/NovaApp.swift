@@ -64,7 +64,13 @@ struct Page<Content: View>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Settings pages draw their sections straight on the background.
+    @Entry var flatCards = false
+}
+
 struct Card<Content: View>: View {
+    @Environment(\.flatCards) private var flat
     var title = ""
     @ViewBuilder var content: Content
     var body: some View {
@@ -73,8 +79,9 @@ struct Card<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+        .padding(.vertical, flat ? 8 : 18)
+        .padding(.horizontal, flat ? 0 : 18)
+        .glassEffect(flat ? .identity : .regular, in: .rect(cornerRadius: 26))
     }
 }
 

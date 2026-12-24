@@ -6,6 +6,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Group {
                 Toggle(isOn: $faceID) { Label("Lock with Face ID", systemImage: "faceid") }
                 NavigationLink { AgentChatsView() } label: { Label("Agents", systemImage: "sparkles") }
                 NavigationLink { DocsView() } label: { Label("Docs", systemImage: "doc.text") }
@@ -14,11 +15,15 @@ struct SettingsView: View {
                 NavigationLink { AppearanceView() } label: { Label("Appearance", systemImage: "paintpalette") }
                 NavigationLink { SecurityView() } label: { Label("Security", systemImage: "lock.shield") }
                 NavigationLink { SystemView() } label: { Label("System", systemImage: "power") }
+                }
+                .listRowBackground(Color.clear)
             }
+            .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background { GlowBackground() }
             .navigationTitle("Settings")
         }
+        .environment(\.flatCards, true)
     }
 }
 
@@ -116,6 +121,7 @@ struct CostView: View {
 
     var body: some View {
         List {
+            Group {
             if data.exists {
                 let settings = data["settings"]
                 let enabled = data["models"].arr.filter { $0["enabled"].bool }
@@ -166,7 +172,10 @@ struct CostView: View {
             } else {
                 ProgressView()
             }
+            }
+            .listRowBackground(Color.clear)
         }
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background { GlowBackground() }
         .navigationTitle("Models and cost")
@@ -257,7 +266,7 @@ struct AppearanceView: View {
                         Spacer()
                         if theme == t.id { Image(systemName: "checkmark") }
                     }
-                }.buttonStyle(.glass)
+                }.buttonStyle(.plain).padding(.vertical, 8)
             }
             Note("For voice input, use the microphone on the iPhone keyboard.")
         }
