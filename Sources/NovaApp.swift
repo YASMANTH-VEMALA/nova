@@ -52,7 +52,7 @@ struct Page<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) { content }
+            VStack(alignment: .leading, spacing: 18) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
         }
@@ -70,8 +70,8 @@ struct Card<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .padding(18)
+        .glassEffect(.regular, in: .rect(cornerRadius: 26))
     }
 }
 
@@ -149,6 +149,12 @@ struct RootView: View {
         .alert("Nova", isPresented: Binding(get: { !store.problem.isEmpty }, set: { if !$0 { store.problem = "" } })) {
             Button("OK") {}
         } message: { Text(store.problem) }
+        .sensoryFeedback(.success, trigger: store.toast) { _, new in !new.isEmpty }
+        .onAppear { AppLock.lock(); if phase == .active { AppLock.promptIfNeeded() } }
+        .onChange(of: phase) {
+            if phase == .background { AppLock.lock() }
+            if phase == .active { AppLock.promptIfNeeded() }
+        }
         .task(id: phase) {
             guard phase == .active else { return }
             await store.refreshStatus()
@@ -159,14 +165,15 @@ struct RootView: View {
 
 struct MainTabs: View {
     @Environment(Store.self) private var store
+    @State private var tab = 0
     var body: some View {
-        TabView {
-            Tab("Reply", systemImage: "message") { ReplyView() }
-            Tab("Chat", systemImage: "sparkles") { ChatView() }
-            Tab("Dates", systemImage: "calendar") { DatesView() }
-            Tab("People", systemImage: "person.2") { PeopleView() }
-            Tab("Settings", systemImage: "gearshape") { SettingsView() }
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house", value: 0) { HomeView(askNova: { tab = 1 }) }
+            Tab("Chat", systemImage: "sparkles", value: 1) { ChatView() }
+            Tab("People", systemImage: "person.2", value: 2) { PeopleView() }
+            Tab("Settings", systemImage: "gearshape", value: 3) { SettingsView() }
         }
+        .sensoryFeedback(.selection, trigger: tab)
         .task(id: store.stamps["people"]) { await store.refreshPeople() }
     }
 }
@@ -183,10 +190,13 @@ struct GateView: View {
             Page {
                 if store.server.isEmpty {
                     Card(title: "Your Copilot server") {
-                        TextField("your-app.vercel.app", text: $address)
+                        Note("Type or paste the address of your Copilot web app, then tap Connect.")
+                        TextField("Server address", text: $address)
                             .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                            .textFieldStyle(.roundedBorder)
                         Button("Connect") { store.setServer(address); Task { await store.refreshStatus() } }
                             .buttonStyle(.glassProminent)
+                            .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 } else {
                     gate

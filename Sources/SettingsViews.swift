@@ -2,9 +2,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
+    @AppStorage("faceID") private var faceID = true
     var body: some View {
         NavigationStack {
             List {
+                Toggle(isOn: $faceID) { Label("Lock with Face ID", systemImage: "faceid") }
                 NavigationLink { AgentChatsView() } label: { Label("Agents", systemImage: "sparkles") }
                 NavigationLink { DocsView() } label: { Label("Docs", systemImage: "doc.text") }
                 NavigationLink { CostView() } label: { Label("Models and cost", systemImage: "gauge") }

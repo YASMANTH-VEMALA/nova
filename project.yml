@@ -11,6 +11,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.personal.nova
         SWIFT_VERSION: "5.0"
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Nova uses Face ID to keep your chats private."
         MARKETING_VERSION: "0.2"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES

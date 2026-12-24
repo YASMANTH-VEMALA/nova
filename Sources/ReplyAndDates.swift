@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ReplyView: View {
     @Environment(Store.self) private var store
+    var startImages: [UIImage] = []
+    @State private var started = false
     @State private var person = ""
     @State private var message = ""
     @State private var goal = ""
@@ -14,12 +16,16 @@ struct ReplyView: View {
                          ("formal", "Formal"), ("flirty", "Flirty"), ("telugu", "Tenglish"), ("apology", "Sorry"), ("no", "Say no")]
 
     var body: some View {
-        NavigationStack {
-            Page {
-                form
-                if result.exists { results }
-            }
-            .navigationTitle("Reply")
+        Page {
+            form
+            if result.exists { results }
+        }
+        .navigationTitle("Reply")
+        .task {
+            if started || startImages.isEmpty { return }
+            started = true
+            images = startImages
+            await draft()
         }
         .onChange(of: tone) { if result.exists { Task { await draft() } } }
     }
@@ -35,7 +41,9 @@ struct ReplyView: View {
             TextField("Paste what they sent", text: $message, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
             Text("Screenshots (up to 3)").font(.subheadline)
             PhotoStrip(images: $images)
-            TextField("What do you want to say? (optional)", text: $goal).textFieldStyle(.roundedBorder)
+            DisclosureGroup("Say something specific") {
+                TextField("What do you want to say?", text: $goal).textFieldStyle(.roundedBorder)
+            }
             Chips(options: tones, selected: $tone)
             Button { Task { await draft() } } label: {
                 if loading { ProgressView().frame(maxWidth: .infinity) } else { Label("Draft reply", systemImage: "sparkles").frame(maxWidth: .infinity) }
@@ -88,39 +96,40 @@ struct DatesView: View {
     @State private var date = Date()
 
     var body: some View {
-        NavigationStack {
-            Page {
-                if items.isEmpty { Card { Note("Nothing coming up") } }
-                ForEach(items) { item in
-                    Card {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(item["title"].str)
-                                Note(niceDate(item["due_date"].str) + (item["person"].str.isEmpty ? "" : " · " + item["person"].str))
-                            }
-                            Spacer()
-                            Button("Done", systemImage: "checkmark") { Task { await store.run("/api/reminders/\(item.id)", "PATCH", ["done": true]); await load() } }
-                            Button("Delete", systemImage: "trash", role: .destructive) { Task { await store.run("/api/reminders/\(item.id)", "DELETE"); await load() } }
+        Page {
+            if items.isEmpty { Card { Note("Nothing coming up") } }
+            ForEach(items) { item in
+                Card {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(item["title"].str)
+                            Note(niceDate(item["due_date"].str) + (item["person"].str.isEmpty ? "" : " · " + item["person"].str))
                         }
-                        .labelStyle(.iconOnly).buttonStyle(.bordered)
+                        Spacer()
+                        Button("Done", systemImage: "checkmark") { Task { await store.run("/api/reminders/\(item.id)", "PATCH", ["done": true]); await load() } }
+                        Button("Delete", systemImage: "trash", role: .destructive) { Task { await store.run("/api/reminders/\(item.id)", "DELETE"); await load() } }
                     }
-                }
-                Card(title: "Add") {
-                    TextField("e.g. Send Ravi the DSA notes", text: $title).textFieldStyle(.roundedBorder)
-                    TextField("Person (optional)", text: $person).textFieldStyle(.roundedBorder)
-                    Toggle("Has a date", isOn: $hasDate)
-                    if hasDate { DatePicker("Date", selection: $date, displayedComponents: .date) }
-                    Button("Add", systemImage: "plus") { Task { await add() } }.buttonStyle(.glassProminent)
+                    .labelStyle(.iconOnly).buttonStyle(.bordered)
                 }
             }
-            .navigationTitle("Dates")
-            .refreshable { await load() }
+            Card(title: "Add") {
+                TextField("e.g. Send Ravi the DSA notes", text: $title).textFieldStyle(.roundedBorder)
+                TextField("Person (optional)", text: $person).textFieldStyle(.roundedBorder)
+                Toggle("Has a date", isOn: $hasDate)
+                if hasDate { DatePicker("Date", selection: $date, displayedComponents: .date) }
+                Button("Add", systemImage: "plus") { Task { await add() } }.buttonStyle(.glassProminent)
+            }
         }
+        .navigationTitle("Dates")
+        .refreshable { await load() }
         .task(id: store.stamps["dates"]) { await load() }
     }
 
     private func load() async {
-        if let r = await store.run("/api/reminders") { items = r["reminders"].arr }
+        if let r = await store.run("/api/reminders") {
+            items = r["reminders"].arr
+            await scheduleDateNotifications(items)
+        }
     }
 
     private func add() async {
