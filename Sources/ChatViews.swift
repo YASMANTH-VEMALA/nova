@@ -75,21 +75,14 @@ struct ChatView: View {
     }
 
     private var composer: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(files) { file in
-                Button("\(file.name) · \(file.note)", systemImage: "xmark.circle") { files.removeAll { $0.id == file.id } }.font(.footnote)
+                Button("\(file.name) · \(file.note)", systemImage: "xmark.circle") { files.removeAll { $0.id == file.id } }
+                    .font(.footnote).padding(.horizontal, 16)
             }
-            HStack {
-                PhotoStrip(images: $images, limit: 4)
-                Button("Attach file", systemImage: "paperclip") { importing = true }.labelStyle(.iconOnly).buttonStyle(.glass)
-            }
-            HStack {
-                TextField("Message", text: $draft, axis: .vertical).lineLimit(1...5).padding(12).glassEffect(.regular, in: .rect(cornerRadius: 22))
-                Button("Send", systemImage: "arrow.up") { Task { await send() } }
-                    .labelStyle(.iconOnly).buttonStyle(.glassProminent).disabled(loading)
-            }
+            Composer(prompt: "Message", text: $draft, images: $images, limit: 4, busy: loading,
+                     attachFile: { importing = true }, hasFiles: !files.isEmpty) { Task { await send() } }
         }
-        .padding(.horizontal).padding(.vertical, 8)
     }
 
     private func open(_ id: Int) async {

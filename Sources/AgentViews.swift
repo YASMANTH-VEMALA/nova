@@ -94,13 +94,7 @@ struct AgentChatView: View {
         .defaultScrollAnchor(.bottom)
         .navigationTitle(chat["person"].str.isEmpty ? "Agents" : chat["person"].str)
         .safeAreaInset(edge: .bottom) {
-            VStack(alignment: .leading) {
-                PhotoStrip(images: $images)
-                HStack {
-                    TextField("Ask the orchestrator", text: $draft, axis: .vertical).lineLimit(1...5).padding(12).glassEffect(.regular, in: .rect(cornerRadius: 22))
-                    Button("Send", systemImage: "arrow.up") { Task { await send() } }.labelStyle(.iconOnly).buttonStyle(.glassProminent).disabled(loading)
-                }
-            }.padding(.horizontal).padding(.vertical, 8)
+            Composer(prompt: "Ask the orchestrator", text: $draft, images: $images, busy: loading) { Task { await send() } }
         }
         .task { await load() }
     }
