@@ -57,6 +57,9 @@ struct Page<Content: View>: View {
                 .padding()
         }
         .scrollDismissesKeyboard(.interactively)
+        // Tapping empty space closes the keyboard. Buttons and fields still get their own taps.
+        .contentShape(.rect)
+        .onTapGesture { closeKeyboard() }
         .background { GlowBackground() }
     }
 }
@@ -89,6 +92,10 @@ extension View {
         padding(.horizontal, 12).padding(.vertical, 10)
             .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 14))
     }
+}
+
+@MainActor func closeKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
 struct Note: View {
@@ -185,7 +192,7 @@ struct MainTabs: View {
     @State private var tab = 0
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "house", value: 0) { HomeView(askNova: { tab = 1 }) }
+            Tab("Home", systemImage: "house", value: 0) { HomeView() }
             Tab("Chat", systemImage: "sparkles", value: 1) { ChatView() }
             Tab("People", systemImage: "person.2", value: 2) { PeopleView() }
             Tab("Settings", systemImage: "gearshape", value: 3) { SettingsView() }

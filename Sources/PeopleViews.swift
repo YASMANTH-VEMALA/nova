@@ -3,43 +3,67 @@ import SwiftUI
 struct PeopleView: View {
     @Environment(Store.self) private var store
     @State private var name = ""
+    @State private var adding = false
+    @State private var search = ""
+
+    private var shown: [J] {
+        store.people.filter { search.isEmpty || $0["name"].str.localizedCaseInsensitiveContains(search) }
+    }
 
     var body: some View {
         NavigationStack {
-            Page {
-                Card {
-                    HStack {
-                        TextField("Add a person", text: $name).softField()
-                        Button("Add", systemImage: "plus") {
-                            Task {
-                                if !name.isEmpty, await store.run("/api/people", "POST", ["name": name]) != nil { name = ""; await store.refreshPeople() }
-                            }
-                        }.labelStyle(.iconOnly).buttonStyle(.glassProminent)
+            List {
+                Group {
+                    if store.people.isEmpty { Note("People are added automatically when you use Reply.") }
+                    ForEach(shown) { person in
+                        NavigationLink { PersonView(personID: person["id"].int) } label: { row(person) }
                     }
                 }
-                if store.people.isEmpty { Card { Note("People are added automatically when you use Reply.") } }
-                ForEach(store.people) { person in
-                    NavigationLink {
-                        PersonView(personID: person["id"].int)
-                    } label: {
-                        Card {
-                            HStack(spacing: 14) {
-                                Avatar(name: person["name"].str, size: 46)
-                                VStack(alignment: .leading) {
-                                    Text(person["name"].str).font(.headline)
-                                    Note("\(person["relationship"].str.isEmpty ? "No relationship set" : person["relationship"].str) · \(person["fact_count"].int) facts")
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
+                .listRowBackground(Color.clear)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background { GlowBackground() }
+            .searchable(text: $search, prompt: "Search people")
             .navigationTitle("People")
+            .toolbar { Button("Add person", systemImage: "square.and.pencil") { adding = true } }
+            .alert("Add a person", isPresented: $adding) {
+                TextField("Name", text: $name)
+                Button("Add") {
+                    let new = name
+                    name = ""
+                    Task { if !new.isEmpty, await store.run("/api/people", "POST", ["name": new]) != nil { await store.refreshPeople() } }
+                }
+                Button("Cancel", role: .cancel) { name = "" }
+            }
             .refreshable { await store.refreshPeople() }
         }
+    }
+
+    private func row(_ person: J) -> some View {
+        HStack(spacing: 14) {
+            Avatar(name: person["name"].str, size: 52)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(person["name"].str).font(.headline).lineLimit(1)
+                    Spacer()
+                    Text(shortDay(person["updated_at"].str)).font(.caption).foregroundStyle(.secondary)
+                }
+                Text("\(person["relationship"].str.isEmpty ? "No relationship set" : person["relationship"].str) · \(person["fact_count"].int) facts")
+                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// Time for today, otherwise the day, like a chat list.
+    private func shortDay(_ iso: String) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let d = f.date(from: iso) else { return "" }
+        if Calendar.current.isDateInToday(d) { return d.formatted(.dateTime.hour().minute()) }
+        if Calendar.current.isDateInYesterday(d) { return "Yesterday" }
+        return d.formatted(.dateTime.day().month(.abbreviated))
     }
 }
 
@@ -74,6 +98,7 @@ struct PersonView: View {
     @State private var confirmSuggest = false
     @State private var mergeTarget: J?
     @State private var section = "overview"
+    @State private var edited = false
 
     private var fields: [String: String] { ["goal": goal, "relationship": relationship, "notes": notes, "summary": summary] }
     private var path: String { "/api/people/\(personID)" }
@@ -118,6 +143,12 @@ struct PersonView: View {
             if !Task.isCancelled { await save() }
         }
         .onDisappear { Task { await save() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            Task {
+                await save()
+                if edited { edited = false; store.say("Saved") }
+            }
+        }
     }
 
     private var header: some View {
@@ -304,7 +335,7 @@ struct PersonView: View {
         guard detail.exists, fields != saved else { return }
         let sending = fields
         let changed = sending.filter { saved[$0.key] != $0.value }
-        if await store.run(path, "PATCH", changed) != nil { saved = sending }
+        if await store.run(path, "PATCH", changed) != nil { saved = sending; edited = true }
     }
 
     private func stepAction(_ body: [String: Any]) async {
