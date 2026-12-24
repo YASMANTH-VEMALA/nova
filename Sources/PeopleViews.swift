@@ -50,7 +50,8 @@ struct Avatar: View {
         Text(String(name.prefix(1)).uppercased())
             .font(.system(size: size * 0.4, weight: .bold))
             .frame(width: size, height: size)
-            .background(LinearGradient(colors: [.accentColor, .purple], startPoint: .topLeading, endPoint: .bottomTrailing), in: .circle)
+            .foregroundStyle(.white)
+            .background(.tint, in: .circle)
     }
 }
 

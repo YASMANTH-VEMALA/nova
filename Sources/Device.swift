@@ -14,7 +14,7 @@ enum AppLock {
               let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
         let cover = UIWindow(windowScene: scene)
         cover.windowLevel = .alert + 1
-        cover.rootViewController = UIHostingController(rootView: LockView().preferredColorScheme(.dark))
+        cover.rootViewController = UIHostingController(rootView: LockView().preferredColorScheme(Theme.named(UserDefaults.standard.string(forKey: "appTheme") ?? "black").scheme))
         cover.makeKeyAndVisible()
         window = cover
         needsPrompt = true

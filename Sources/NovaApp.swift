@@ -6,7 +6,7 @@ struct NovaApp: App {
     @State private var store = Store()
     var body: some Scene {
         WindowGroup {
-            RootView().environment(store).preferredColorScheme(.dark)
+            RootView().environment(store)
         }
     }
 }
@@ -14,15 +14,21 @@ struct NovaApp: App {
 struct Theme: Identifiable {
     let id: String
     let name: String
-    let background: UInt
-    let accent: UInt
+    /// nil follows the iPhone's light or dark setting.
+    let dark: Bool?
+    let background: Color
+    let accent: Color
+    var scheme: ColorScheme? { dark.map { $0 ? .dark : .light } }
+
     static let all = [
-        Theme(id: "midnight", name: "Midnight", background: 0x0b0d12, accent: 0x7c9cff),
-        Theme(id: "graphite", name: "Graphite", background: 0x0e0e0f, accent: 0xe4e4e7),
-        Theme(id: "ocean", name: "Ocean", background: 0x071318, accent: 0x22d3ee),
-        Theme(id: "forest", name: "Forest", background: 0x0a120d, accent: 0x4ade80),
-        Theme(id: "ember", name: "Ember", background: 0x120d0a, accent: 0xfb923c),
-        Theme(id: "violet", name: "Violet", background: 0x0f0c16, accent: 0xa78bfa)
+        Theme(id: "black", name: "Black", dark: true, background: .black, accent: Color(hex: 0x8e8e93)),
+        Theme(id: "white", name: "White", dark: false, background: .white, accent: Color(hex: 0x1c1c1e)),
+        Theme(id: "auto", name: "Match iPhone", dark: nil, background: Color(uiColor: .systemBackground), accent: Color(hex: 0x8e8e93)),
+        Theme(id: "midnight", name: "Midnight", dark: true, background: Color(hex: 0x0b0d12), accent: Color(hex: 0x7c9cff)),
+        Theme(id: "ocean", name: "Ocean", dark: true, background: Color(hex: 0x071318), accent: Color(hex: 0x0e9fbd)),
+        Theme(id: "forest", name: "Forest", dark: true, background: Color(hex: 0x0a120d), accent: Color(hex: 0x22a55a)),
+        Theme(id: "ember", name: "Ember", dark: true, background: Color(hex: 0x120d0a), accent: Color(hex: 0xe0761f)),
+        Theme(id: "violet", name: "Violet", dark: true, background: Color(hex: 0x0f0c16), accent: Color(hex: 0x8b6cf0))
     ]
     static func named(_ id: String) -> Theme { all.first { $0.id == id } ?? all[0] }
 }
@@ -33,20 +39,11 @@ extension Color {
     }
 }
 
+/// One plain colour behind every screen.
 struct GlowBackground: View {
-    @AppStorage("theme") private var theme = "midnight"
+    @AppStorage("appTheme") private var theme = "black"
     var body: some View {
-        let t = Theme.named(theme)
-        ZStack {
-            Color(hex: t.background)
-            // Tints the whole screen, so no corner is left flat black.
-            LinearGradient(colors: [Color(hex: t.accent).opacity(0.35), Color.purple.opacity(0.18), Color.pink.opacity(0.22)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().fill(Color(hex: t.accent).opacity(0.45)).frame(width: 320).blur(radius: 100).offset(x: -140, y: -300)
-            Circle().fill(Color.purple.opacity(0.3)).frame(width: 300).blur(radius: 100).offset(x: 160, y: 40)
-            Circle().fill(Color.pink.opacity(0.22)).frame(width: 300).blur(radius: 100).offset(x: -110, y: 330)
-        }
-        .ignoresSafeArea()
+        Theme.named(theme).background.ignoresSafeArea()
     }
 }
 
@@ -81,6 +78,7 @@ struct Card<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, flat ? 8 : 18)
         .padding(.horizontal, flat ? 0 : 18)
+        .background(Color.primary.opacity(flat ? 0 : 0.04), in: .rect(cornerRadius: 26))
         .glassEffect(flat ? .identity : .regular, in: .rect(cornerRadius: 26))
     }
 }
@@ -89,7 +87,7 @@ extension View {
     /// A see-through text box, instead of the system one that turns solid black.
     func softField() -> some View {
         padding(.horizontal, 12).padding(.vertical, 10)
-            .background(.white.opacity(0.09), in: .rect(cornerRadius: 14))
+            .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 14))
     }
 }
 
@@ -152,7 +150,7 @@ struct PhotoStrip: View {
 
 struct RootView: View {
     @Environment(Store.self) private var store
-    @AppStorage("theme") private var theme = "midnight"
+    @AppStorage("appTheme") private var theme = "black"
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -160,7 +158,8 @@ struct RootView: View {
         Group {
             if store.ready { MainTabs() } else { GateView() }
         }
-        .tint(Color(hex: Theme.named(theme).accent))
+        .tint(Theme.named(theme).accent)
+        .preferredColorScheme(Theme.named(theme).scheme)
         .overlay(alignment: .top) {
             if !store.toast.isEmpty { Text(store.toast).padding(12).glassEffect().padding(.top, 8) }
         }

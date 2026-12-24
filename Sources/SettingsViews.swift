@@ -255,17 +255,19 @@ struct ProfileView: View {
 }
 
 struct AppearanceView: View {
-    @AppStorage("theme") private var theme = "midnight"
+    @AppStorage("appTheme") private var theme = "black"
     var body: some View {
         Page {
             ForEach(Theme.all) { t in
                 Button { theme = t.id } label: {
                     HStack {
-                        Circle().fill(Color(hex: t.accent)).frame(width: 24)
+                        Circle().fill(t.background).frame(width: 28)
+                            .overlay(Circle().stroke(t.accent, lineWidth: 3))
                         Text(t.name)
                         Spacer()
                         if theme == t.id { Image(systemName: "checkmark") }
                     }
+                    .contentShape(.rect)
                 }.buttonStyle(.plain).padding(.vertical, 8)
             }
             Note("For voice input, use the microphone on the iPhone keyboard.")
