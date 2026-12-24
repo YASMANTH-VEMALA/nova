@@ -36,16 +36,16 @@ struct ReplyView: View {
     private var form: some View {
         Card {
             Text("Who is it?").font(.subheadline)
-            TextField("Name", text: $person).textFieldStyle(.roundedBorder)
+            TextField("Name", text: $person).softField()
             if !store.people.isEmpty {
                 Chips(options: store.people.prefix(8).map { ($0["name"].str, $0["name"].str) }, selected: $person)
             }
             Text("Their message").font(.subheadline)
-            TextField("Paste what they sent", text: $message, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+            TextField("Paste what they sent", text: $message, axis: .vertical).lineLimit(3...8).softField()
             Text("Screenshots (up to 3)").font(.subheadline)
             PhotoStrip(images: $images)
             DisclosureGroup("Say something specific") {
-                TextField("What do you want to say?", text: $goal).textFieldStyle(.roundedBorder)
+                TextField("What do you want to say?", text: $goal).softField()
             }
             Chips(options: tones, selected: $tone)
             Button { Task { await draft() } } label: {
@@ -116,8 +116,8 @@ struct DatesView: View {
                 }
             }
             Card(title: "Add") {
-                TextField("e.g. Send Ravi the DSA notes", text: $title).textFieldStyle(.roundedBorder)
-                TextField("Person (optional)", text: $person).textFieldStyle(.roundedBorder)
+                TextField("e.g. Send Ravi the DSA notes", text: $title).softField()
+                TextField("Person (optional)", text: $person).softField()
                 Toggle("Has a date", isOn: $hasDate)
                 if hasDate { DatePicker("Date", selection: $date, displayedComponents: .date) }
                 Button("Add", systemImage: "plus") { Task { await add() } }.buttonStyle(.glassProminent)

@@ -214,6 +214,8 @@ struct ChatList: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background { GlowBackground() }
             .searchable(text: $search, prompt: "Search chats")
             .navigationTitle("Chats")
             .alert("Chat name", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
@@ -267,6 +269,8 @@ struct MemoryView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background { GlowBackground() }
             .navigationTitle("My memory")
             .alert("Edit", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
                 TextField("Fact", text: $draft)

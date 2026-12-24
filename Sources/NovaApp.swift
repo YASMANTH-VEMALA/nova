@@ -85,6 +85,14 @@ struct Card<Content: View>: View {
     }
 }
 
+extension View {
+    /// A see-through text box, instead of the system one that turns solid black.
+    func softField() -> some View {
+        padding(.horizontal, 12).padding(.vertical, 10)
+            .background(.white.opacity(0.09), in: .rect(cornerRadius: 14))
+    }
+}
+
 struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -203,7 +211,7 @@ struct GateView: View {
                         Note("Type or paste the address of your Copilot web app, then tap Connect.")
                         TextField("Server address", text: $address)
                             .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                            .textFieldStyle(.roundedBorder)
+                            .softField()
                         Button("Connect") { store.setServer(address); Task { await store.refreshStatus() } }
                             .buttonStyle(.glassProminent)
                             .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)

@@ -225,11 +225,11 @@ struct ProfileView: View {
         Page {
             Card {
                 Note("Who I am (used in every reply)")
-                TextField("Name, city, what I study, my projects", text: $profile, axis: .vertical).lineLimit(4...12).textFieldStyle(.roundedBorder)
+                TextField("Name, city, what I study, my projects", text: $profile, axis: .vertical).lineLimit(4...12).softField()
                 Note("How I text")
-                TextField("Short replies, lowercase, Telugu and English mix", text: $style, axis: .vertical).lineLimit(2...8).textFieldStyle(.roundedBorder)
+                TextField("Short replies, lowercase, Telugu and English mix", text: $style, axis: .vertical).lineLimit(2...8).softField()
                 Note("My rules, one per line")
-                TextField("Never double text", text: $rules, axis: .vertical).lineLimit(3...12).textFieldStyle(.roundedBorder)
+                TextField("Never double text", text: $rules, axis: .vertical).lineLimit(3...12).softField()
                 Note("Saves by itself.")
             }
         }
@@ -403,7 +403,7 @@ struct SystemView: View {
                     Text("All data").tag("data")
                     Text("Data and tables").tag("tables")
                 }.pickerStyle(.segmented)
-                TextField("Type DESTROY", text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+                TextField("Type DESTROY", text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled().softField()
                 Button("Destroy system", systemImage: "trash", role: .destructive) {
                     action = PinAction(title: "Enter PIN to destroy") { pin in
                         try await store.api("/api/system/destroy", "POST", ["pin": pin, "confirm": "DESTROY", "mode": mode], signal: false)

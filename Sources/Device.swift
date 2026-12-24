@@ -31,15 +31,25 @@ enum AppLock {
         guard !asking else { return }
         asking = true
         defer { asking = false }
-        let context = LAContext()
-        var problem: NSError?
-        // A phone with no passcode can't check anyone, so don't lock the owner out.
-        if context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) {
-            let ok = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open Nova")) ?? false
-            if !ok { return }
+        // Right at launch iOS can cancel Face ID by itself, so wait a moment and try once more if it does.
+        for _ in 1...2 {
+            try? await Task.sleep(for: .milliseconds(600))
+            let context = LAContext()
+            var problem: NSError?
+            // A phone with no passcode can't check anyone, so don't lock the owner out.
+            if context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) {
+                do {
+                    guard try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open Nova") else { return }
+                } catch let error as LAError where error.code == .systemCancel || error.code == .appCancel {
+                    continue
+                } catch {
+                    return
+                }
+            }
+            window?.isHidden = true
+            window = nil
+            return
         }
-        window?.isHidden = true
-        window = nil
     }
 }
 

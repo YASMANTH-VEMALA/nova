@@ -178,9 +178,9 @@ struct AgentsView: View {
                 }.buttonStyle(.plain)
             }
             Card(title: "New agent") {
-                TextField("Name", text: $name).textFieldStyle(.roundedBorder)
-                TextField("What it is for", text: $about).textFieldStyle(.roundedBorder)
-                TextField("What it should look at and how it should answer", text: $instructions, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                TextField("Name", text: $name).softField()
+                TextField("What it is for", text: $about).softField()
+                TextField("What it should look at and how it should answer", text: $instructions, axis: .vertical).lineLimit(3...8).softField()
                 Button("Create agent") {
                     Task {
                         if await store.run("/api/agents", "POST", ["name": name, "description": about, "instructions": instructions]) != nil {
@@ -214,13 +214,13 @@ struct AgentEditor: View {
         Page {
             Card {
                 if !agent["builtin"].bool {
-                    TextField("Name", text: $name).textFieldStyle(.roundedBorder)
-                    TextField("What it is for", text: $about).textFieldStyle(.roundedBorder)
+                    TextField("Name", text: $name).softField()
+                    TextField("What it is for", text: $about).softField()
                 }
                 Note("Instructions")
-                TextField("Instructions", text: $instructions, axis: .vertical).textFieldStyle(.roundedBorder)
+                TextField("Instructions", text: $instructions, axis: .vertical).softField()
                 Note("Model (leave empty for the default)")
-                TextField("Model", text: $model).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+                TextField("Model", text: $model).textInputAutocapitalization(.never).autocorrectionDisabled().softField()
                 Button("Save") {
                     var body: [String: Any] = ["instructions": instructions, "model": model]
                     if !agent["builtin"].bool { body["name"] = name; body["description"] = about }

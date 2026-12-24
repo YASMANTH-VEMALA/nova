@@ -9,7 +9,7 @@ struct PeopleView: View {
             Page {
                 Card {
                     HStack {
-                        TextField("Add a person", text: $name).textFieldStyle(.roundedBorder)
+                        TextField("Add a person", text: $name).softField()
                         Button("Add", systemImage: "plus") {
                             Task {
                                 if !name.isEmpty, await store.run("/api/people", "POST", ["name": name]) != nil { name = ""; await store.refreshPeople() }
@@ -143,7 +143,7 @@ struct PersonView: View {
         let all = detail["steps"].arr
         let done = all.filter { $0["status"].str == "done" }.count
         return Card(title: "My goal") {
-            TextField("e.g. Meet this weekend", text: $goal, axis: .vertical).textFieldStyle(.roundedBorder)
+            TextField("e.g. Meet this weekend", text: $goal, axis: .vertical).softField()
             if !all.isEmpty {
                 ProgressView(value: Double(done), total: Double(all.count))
                 if let next = all.first(where: { $0["status"].str != "done" }) { Note("Next: " + next["title"].str) }
@@ -154,16 +154,16 @@ struct PersonView: View {
 
     private var summaryCard: some View {
         Card(title: "Summary") {
-            TextField("Updates by itself as you talk", text: $summary, axis: .vertical).textFieldStyle(.roundedBorder)
+            TextField("Updates by itself as you talk", text: $summary, axis: .vertical).softField()
         }
     }
 
     private var about: some View {
         Card(title: "About them") {
             Note("Relationship")
-            TextField("Friend, manager, cousin", text: $relationship).textFieldStyle(.roundedBorder)
+            TextField("Friend, manager, cousin", text: $relationship).softField()
             Note("My notes")
-            TextField("Anything the assistant should always know", text: $notes, axis: .vertical).textFieldStyle(.roundedBorder)
+            TextField("Anything the assistant should always know", text: $notes, axis: .vertical).softField()
         }
     }
 
@@ -181,7 +181,7 @@ struct PersonView: View {
                 }
             }
             HStack {
-                TextField("Add a step", text: $newStep).textFieldStyle(.roundedBorder)
+                TextField("Add a step", text: $newStep).softField()
                 Button("Add") {
                     let title = newStep
                     newStep = ""
@@ -220,7 +220,7 @@ struct PersonView: View {
                 }
             }
             HStack {
-                TextField("Add a fact", text: $newFact).textFieldStyle(.roundedBorder)
+                TextField("Add a fact", text: $newFact).softField()
                 Button("Add") {
                     Task { if await store.run(path, "PATCH", ["add_fact": newFact]) != nil { newFact = ""; await load() } }
                 }.disabled(newFact.isEmpty)
@@ -335,10 +335,10 @@ struct TimelineView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Search this timeline", text: $search).textFieldStyle(.roundedBorder)
+            TextField("Search this timeline", text: $search).softField()
             Chips(options: filters, selected: $kind)
             HStack {
-                TextField("Add a note to the timeline", text: $note).textFieldStyle(.roundedBorder)
+                TextField("Add a note to the timeline", text: $note).softField()
                 Button("Add") {
                     Task { if await store.run("/api/people/\(personID)/events", "POST", ["text": note]) != nil { note = ""; await load(reset: true) } }
                 }.disabled(note.count < 2)
