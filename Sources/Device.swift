@@ -58,7 +58,7 @@ struct LockView: View {
         ZStack {
             GlowBackground()
             VStack(spacing: 20) {
-                Image(systemName: "faceid").font(.system(size: 56))
+                LogoMark()
                 Text("Nova is locked").font(.title2.bold())
                 Button("Unlock") { Task { await AppLock.unlock() } }.buttonStyle(.glassProminent)
             }

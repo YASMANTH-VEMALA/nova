@@ -55,11 +55,24 @@ struct DraftReplyIntent: AppIntent {
     var person: String?
     @Parameter(title: "Tone", default: .auto)
     var tone: NovaTone
+    /// Left empty in the Shortcut. Nova fills it by asking on screen when it needs to.
+    @Parameter(title: "Your answer")
+    var answer: String?
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         var body = try assistBody(screenshot: screenshot, message: message, person: person)
         body["tone"] = tone.rawValue
-        let result = try await callAssist(body)
+        body["ask"] = true
+        var result = try await callAssist(body)
+        let question = result["question"].str
+        if !question.isEmpty {
+            let typed: String? = try await $answer.requestValue(IntentDialog(stringLiteral: question))
+            body["question"] = question
+            body["answer"] = typed ?? ""
+            body["ask"] = false
+            if result["person"].str != "Unknown" { body["person"] = result["person"].str }
+            result = try await callAssist(body)
+        }
         return .result(value: result["reply"].str)
     }
 }
