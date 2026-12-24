@@ -1,154 +1,232 @@
 import SwiftUI
+import PhotosUI
 
 @main
 struct NovaApp: App {
+    @State private var store = Store()
     var body: some Scene {
         WindowGroup {
-            RootView().preferredColorScheme(.dark)
+            RootView().environment(store).preferredColorScheme(.dark)
+        }
+    }
+}
+
+struct Theme: Identifiable {
+    let id: String
+    let name: String
+    let background: UInt
+    let accent: UInt
+    static let all = [
+        Theme(id: "midnight", name: "Midnight", background: 0x0b0d12, accent: 0x7c9cff),
+        Theme(id: "graphite", name: "Graphite", background: 0x0e0e0f, accent: 0xe4e4e7),
+        Theme(id: "ocean", name: "Ocean", background: 0x071318, accent: 0x22d3ee),
+        Theme(id: "forest", name: "Forest", background: 0x0a120d, accent: 0x4ade80),
+        Theme(id: "ember", name: "Ember", background: 0x120d0a, accent: 0xfb923c),
+        Theme(id: "violet", name: "Violet", background: 0x0f0c16, accent: 0xa78bfa)
+    ]
+    static func named(_ id: String) -> Theme { all.first { $0.id == id } ?? all[0] }
+}
+
+extension Color {
+    init(hex: UInt) {
+        self.init(red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
+    }
+}
+
+struct GlowBackground: View {
+    @AppStorage("theme") private var theme = "midnight"
+    var body: some View {
+        let t = Theme.named(theme)
+        ZStack {
+            Color(hex: t.background)
+            Circle().fill(Color(hex: t.accent).opacity(0.45)).frame(width: 320).blur(radius: 100).offset(x: -140, y: -300)
+            Circle().fill(Color.purple.opacity(0.3)).frame(width: 300).blur(radius: 100).offset(x: 160, y: 40)
+            Circle().fill(Color.pink.opacity(0.22)).frame(width: 300).blur(radius: 100).offset(x: -110, y: 330)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Scrolling page with the glow behind it.
+struct Page<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background { GlowBackground() }
+    }
+}
+
+struct Card<Content: View>: View {
+    var title = ""
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !title.isEmpty { Text(title).font(.headline) }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+    }
+}
+
+struct Note: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.footnote).foregroundStyle(.secondary) }
+}
+
+struct Chips: View {
+    let options: [(String, String)]
+    @Binding var selected: String
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                ForEach(options, id: \.0) { option in
+                    Button(option.1) { selected = option.0 }
+                        .buttonStyle(.bordered)
+                        .tint(selected == option.0 ? .accentColor : .gray)
+                }
+            }
+        }
+    }
+}
+
+/// Photo picker that hands back UIImages, with removable thumbnails.
+struct PhotoStrip: View {
+    @Binding var images: [UIImage]
+    var limit = 3
+    @State private var picks: [PhotosPickerItem] = []
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                ForEach(Array(images.enumerated()), id: \.offset) { index, image in
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56)
+                        .clipShape(.rect(cornerRadius: 10))
+                        .onTapGesture { if images.indices.contains(index) { images.remove(at: index) } }
+                }
+                if images.count < limit {
+                    PhotosPicker(selection: $picks, maxSelectionCount: limit - images.count, matching: .images) {
+                        Label("Photos", systemImage: "photo")
+                    }.buttonStyle(.glass)
+                }
+            }
+        }
+        .onChange(of: picks) {
+            let chosen = picks
+            if chosen.isEmpty { return }
+            picks = []
+            Task {
+                for item in chosen {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data), images.count < limit {
+                        images.append(image)
+                    }
+                }
+            }
         }
     }
 }
 
 struct RootView: View {
+    @Environment(Store.self) private var store
+    @AppStorage("theme") private var theme = "midnight"
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        @Bindable var store = store
+        Group {
+            if store.ready { MainTabs() } else { GateView() }
+        }
+        .tint(Color(hex: Theme.named(theme).accent))
+        .overlay(alignment: .top) {
+            if !store.toast.isEmpty { Text(store.toast).padding(12).glassEffect().padding(.top, 8) }
+        }
+        .alert("Nova", isPresented: Binding(get: { !store.problem.isEmpty }, set: { if !$0 { store.problem = "" } })) {
+            Button("OK") {}
+        } message: { Text(store.problem) }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            await store.refreshStatus()
+            await store.poll()
+        }
+    }
+}
+
+struct MainTabs: View {
+    @Environment(Store.self) private var store
     var body: some View {
         TabView {
-            Tab("Chat", systemImage: "bubble.left.and.bubble.right") { ChatView() }
-            Tab("Reminders", systemImage: "bell") { RemindersView() }
+            Tab("Reply", systemImage: "message") { ReplyView() }
+            Tab("Chat", systemImage: "sparkles") { ChatView() }
+            Tab("Dates", systemImage: "calendar") { DatesView() }
+            Tab("People", systemImage: "person.2") { PeopleView() }
             Tab("Settings", systemImage: "gearshape") { SettingsView() }
         }
+        .task(id: store.stamps["people"]) { await store.refreshPeople() }
     }
 }
 
-struct GlowBackground: View {
-    var body: some View {
-        ZStack {
-            Color(red: 0.05, green: 0.06, blue: 0.10)
-            glow(.purple, x: -140, y: -300)
-            glow(.teal, x: 160, y: -20)
-            glow(.pink, x: -100, y: 320)
-        }
-        .ignoresSafeArea()
-    }
-
-    private func glow(_ color: Color, x: CGFloat, y: CGFloat) -> some View {
-        Circle().fill(color.opacity(0.7)).frame(width: 300).blur(radius: 90).offset(x: x, y: y)
-    }
-}
-
-struct Message: Identifiable {
-    let id = UUID()
-    let text: String
-    let isMe: Bool
-}
-
-struct ChatView: View {
-    @State private var draft = ""
-    @State private var messages = [
-        Message(text: "Good morning! You have 2 reminders today.", isMe: false),
-        Message(text: "What are they?", isMe: true),
-        Message(text: "Call the bank at 11 am, and gym at 6 pm.", isMe: false)
-    ]
+struct GateView: View {
+    @Environment(Store.self) private var store
+    @State private var address = ""
+    @State private var pin = ""
+    @State private var busy = false
+    @State private var error = ""
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 10) {
-                    ForEach(messages) { message in
-                        Text(message.text)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .glassEffect(message.isMe ? .regular.tint(.purple.opacity(0.6)) : .regular,
-                                         in: .rect(cornerRadius: 18))
-                            .frame(maxWidth: .infinity, alignment: message.isMe ? .trailing : .leading)
+            Page {
+                if store.server.isEmpty {
+                    Card(title: "Your Copilot server") {
+                        TextField("your-app.vercel.app", text: $address)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                        Button("Connect") { store.setServer(address); Task { await store.refreshStatus() } }
+                            .buttonStyle(.glassProminent)
                     }
+                } else {
+                    gate
+                    Button("Change server address") { address = store.server; store.setServer("") }.font(.footnote)
                 }
-                .padding()
             }
-            .defaultScrollAnchor(.bottom)
-            .background { GlowBackground() }
-            .safeAreaInset(edge: .bottom) { composer }
             .navigationTitle("Nova")
         }
     }
 
-    private var composer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    ForEach(["Plan my day", "Remind me", "Summarise notes"], id: \.self) { title in
-                        Button(title) { send(title) }.buttonStyle(.glass)
-                    }
-                }
-            }
-            HStack {
-                TextField("Ask anything", text: $draft)
-                    .padding(12)
-                    .glassEffect()
-                    .onSubmit(sendDraft)
-                Button("Send", systemImage: "arrow.up", action: sendDraft)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.glassProminent)
+    @ViewBuilder private var gate: some View {
+        let s = store.status
+        if !s.exists {
+            Card { ProgressView(); Button("Try again") { Task { await store.refreshStatus() } } }
+        } else if !s["configured"].bool {
+            Card(title: "Setup needed") { Note(s["error"].str) }
+        } else if s["hard_locked"].bool {
+            Card(title: "Locked") { Note("Too many wrong PINs. Change APP_PIN in Vercel and redeploy to unlock.") }
+        } else {
+            Card(title: s["unlocked"].bool ? "System stopped. Enter PIN to start." : "Enter PIN") {
+                SecureField("6-digit PIN", text: $pin).keyboardType(.numberPad)
+                Button(busy ? "Checking…" : "Unlock") { Task { await submit() } }
+                    .buttonStyle(.glassProminent).disabled(pin.count != 6 || busy)
+                if !error.isEmpty { Note(error) }
             }
         }
-        .padding()
     }
 
-    private func sendDraft() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        draft = ""
-        send(text)
-    }
-
-    private func send(_ text: String) {
-        messages.append(Message(text: text, isMe: true))
-        messages.append(Message(text: "This is a sample reply. The real AI comes later.", isMe: false))
-    }
-}
-
-struct GlassRow: View {
-    let title: String
-    let detail: String
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text(title)
-            Text(detail).font(.footnote).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .glassEffect(.regular, in: .rect(cornerRadius: 16))
-    }
-}
-
-struct RemindersView: View {
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack {
-                    GlassRow(title: "Call the bank", detail: "Today, 11:00 am")
-                    GlassRow(title: "Gym", detail: "Today, 6:00 pm")
-                }
-                .padding()
+    private func submit() async {
+        busy = true
+        error = ""
+        do {
+            if store.status["unlocked"].bool {
+                try await store.api("/api/system", "POST", ["action": "start", "pin": pin], signal: false)
+            } else {
+                try await store.api("/api/auth/unlock", "POST", ["pin": pin], signal: false)
             }
-            .background { GlowBackground() }
-            .navigationTitle("Reminders")
-        }
-    }
-}
-
-struct SettingsView: View {
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack {
-                    GlassRow(title: "Assistant name", detail: "Nova")
-                    GlassRow(title: "Voice replies", detail: "Off")
-                }
-                .padding()
-            }
-            .background { GlowBackground() }
-            .navigationTitle("Settings")
-        }
+        } catch { self.error = error.localizedDescription }
+        pin = ""
+        await store.refreshStatus()
+        busy = false
     }
 }
