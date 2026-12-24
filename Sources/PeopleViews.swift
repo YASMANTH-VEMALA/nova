@@ -126,6 +126,7 @@ struct PersonView: View {
                     documents
                     danger
                 default:
+                    MonitorSwitch(personID: personID)
                     goalCard
                     summaryCard
                     ReviewCard(personID: personID)

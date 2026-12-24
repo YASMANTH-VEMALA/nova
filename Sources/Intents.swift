@@ -55,41 +55,11 @@ struct DraftReplyIntent: AppIntent {
     var person: String?
     @Parameter(title: "Tone", default: .auto)
     var tone: NovaTone
-    /// Left empty in the Shortcut. Nova fills it by asking on screen when it needs to.
-    @Parameter(title: "Your answer")
-    var answer: String?
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         var body = try assistBody(screenshot: screenshot, message: message, person: person)
         body["tone"] = tone.rawValue
-        body["ask"] = true
-        var result = try await callAssist(body)
-        // At most two questions: who a new person is, then whatever the reply depends on.
-        for _ in 0..<2 {
-            let question = result["question"].str
-            if question.isEmpty { break }
-            let aboutThem = result["about"].str == "relationship"
-            let askThem = "Ask them naturally", typeIt = "Type my answer"
-            var choices = result["options"].arr.map(\.str).filter { !$0.isEmpty }
-            if !aboutThem { choices.append(askThem) }
-            choices.append(typeIt)
-            let picked: String? = try await $answer.requestDisambiguation(among: choices, dialog: IntentDialog(stringLiteral: question))
-            var chosen = picked ?? ""
-            if chosen == typeIt {
-                let typed: String? = try await $answer.requestValue(IntentDialog(stringLiteral: question))
-                chosen = typed ?? ""
-            }
-            if result["person"].str != "Unknown" { body["person"] = result["person"].str }
-            if aboutThem {
-                body["relationship"] = chosen
-                body["skip_intro"] = true
-            } else {
-                body["question"] = question
-                body["answer"] = chosen == askThem ? "I'm not saying. Ask them about it naturally in the reply." : chosen
-                body["ask"] = false
-            }
-            result = try await callAssist(body)
-        }
+        let result = try await callAssist(body)
         return .result(value: result["reply"].str)
     }
 }
