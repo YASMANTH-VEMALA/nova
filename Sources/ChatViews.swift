@@ -37,6 +37,7 @@ struct ChatView: View {
                     if messages.isEmpty { Note("Ask anything. Attach photos, screenshots or PDFs. Chats are saved.") }
                     ForEach(messages) { bubble($0) }
                 }
+                .frame(maxWidth: .infinity)
                 .padding()
             }
             .defaultScrollAnchor(.bottom)
